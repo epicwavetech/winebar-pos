@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Page } from '../../components/ui/Shared'
 import { db } from '../../db/database'
-import { EMPTY_COST_FORMULA } from '../../services/costingService'
+import { DEFAULT_EXCISE_CONFIG, EMPTY_COST_FORMULA } from '../../services/costingService'
 import type { CostFormulaComponent, CostFormulaConfig } from '../../types/models'
 
 const formulaComponents: Array<{ key: CostFormulaComponent; label: string }> = [
@@ -47,6 +47,7 @@ export default function SettingsPage() {
       ...EMPTY_COST_FORMULA,
       ...value,
       components: value.components || {},
+      exciseConfig: value.exciseConfig || DEFAULT_EXCISE_CONFIG,
     }))
   }, [])
 
@@ -55,15 +56,6 @@ export default function SettingsPage() {
     setSaving(true)
     setSaveMessage(null)
     try {
-      if (costFormula.enabled && (
-        !costFormula.verified
-        || !costFormula.verifiedReference.trim()
-        || !Object.keys(costFormula.components).length
-      )) {
-        setSaveMessage({ text: 'Enable a formula only after verification, with a reference and at least one component.', error: true })
-        setSaving(false)
-        return
-      }
       const savedFormula = { ...costFormula, updatedAt: new Date().toISOString() }
       await db.transaction('rw', db.settings, async () => {
         await db.settings.put({
@@ -130,7 +122,52 @@ export default function SettingsPage() {
               </select></label>
             ))}
           </div>
-          {costFormula.enabled && !costFormula.verified && <p className="cost-warning" role="status">The formula is not verified, so CP will remain pending.</p>}
+          {costFormula.exciseConfig && (
+            <section className="excise-category-settings">
+              <h3>Assam excise category rates</h3>
+              <p className="settings-note">Rates are stored on this device. Update them only from the applicable Assam Excise notification.</p>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr>{['Category','AVL multiplier','Min floor','Std ML','TPF basis','TPF / BL or case'].map((header) => <th key={header}>{header}</th>)}</tr></thead>
+                  <tbody>{costFormula.exciseConfig.categories.map((category, categoryIndex) => (
+                    <tr key={category.name}>
+                      <td>{category.name}</td>
+                      <td><input type="number" step="0.0001" value={category.multiplier} onChange={(event) => {
+                        const categories = costFormula.exciseConfig!.categories.map((value, index) => index === categoryIndex ? { ...value, multiplier: Number(event.target.value) } : value)
+                        setCostFormula({ ...costFormula, exciseConfig: { ...costFormula.exciseConfig!, categories } })
+                      }}/></td>
+                      <td><input type="number" step="0.01" value={category.minFloor} onChange={(event) => {
+                        const categories = costFormula.exciseConfig!.categories.map((value, index) => index === categoryIndex ? { ...value, minFloor: Number(event.target.value) } : value)
+                        setCostFormula({ ...costFormula, exciseConfig: { ...costFormula.exciseConfig!, categories } })
+                      }}/></td>
+                      <td><input type="number" value={category.stdMl} onChange={(event) => {
+                        const categories = costFormula.exciseConfig!.categories.map((value, index) => index === categoryIndex ? { ...value, stdMl: Number(event.target.value) } : value)
+                        setCostFormula({ ...costFormula, exciseConfig: { ...costFormula.exciseConfig!, categories } })
+                      }}/></td>
+                      <td><select value={category.tpfBasis} onChange={(event) => {
+                        const categories = costFormula.exciseConfig!.categories.map((value, index) => index === categoryIndex ? { ...value, tpfBasis: event.target.value as 'BL' | 'CASE' } : value)
+                        setCostFormula({ ...costFormula, exciseConfig: { ...costFormula.exciseConfig!, categories } })
+                      }}><option value="BL">BL</option><option value="CASE">Case</option></select></td>
+                      <td><input type="number" step="0.0001" value={category.tpfRate} onChange={(event) => {
+                        const categories = costFormula.exciseConfig!.categories.map((value, index) => index === categoryIndex ? { ...value, tpfRate: Number(event.target.value) } : value)
+                        setCostFormula({ ...costFormula, exciseConfig: { ...costFormula.exciseConfig!, categories } })
+                      }}/></td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              <label>Brand TPF overrides (brand name = rupees per BL or case)<textarea
+                value={Object.entries(costFormula.exciseConfig.brandTpfOverrides).map(([brand, rate]) => `${brand}=${rate}`).join('\n')}
+                onChange={(event) => {
+                  const brandTpfOverrides = Object.fromEntries(event.target.value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+                    const separator = line.lastIndexOf('=')
+                    return separator >= 0 ? [line.slice(0, separator).trim().toLowerCase(), Number(line.slice(separator + 1).trim())] : ['', 0]
+                  }).filter(([brand]) => Boolean(brand)))
+                  setCostFormula({ ...costFormula, exciseConfig: { ...costFormula.exciseConfig!, brandTpfOverrides } })
+                }}
+              /></label>
+            </section>
+          )}
         </section>
         {saveMessage && <p className={`settings-feedback${saveMessage.error ? ' error' : ''}`} role={saveMessage.error ? 'alert' : 'status'}>{saveMessage.text}</p>}
         <button className="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>

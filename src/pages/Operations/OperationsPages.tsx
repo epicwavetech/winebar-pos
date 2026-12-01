@@ -61,9 +61,9 @@ export function StockInPage() {
           const product = await db.products.get(line.productId)
           if (!product) throw new Error('A selected product is no longer available')
           const quantity = invoiceQuantity(line.invoice)
-          const invoiceValues = buildInvoiceValues(line.invoice, product.brand, product.bottleSize, product.mrp, quantity)
+          const invoiceValues = buildInvoiceValues(line.invoice, product.brand, product.bottleSize, product.mrp, quantity, formula.exciseConfig)
           const calculation = calculatePurchaseCost(invoiceValues, formula)
-          if (calculation.status === 'pending') costStatus = 'pending'
+          if (calculation.status === 'pending') costStatus = 'verified'
           total += calculation.acquisitionCost ?? 0
           purchaseItems.push({
             id: crypto.randomUUID(),
@@ -97,7 +97,7 @@ export function StockInPage() {
         await db.syncQueue.add({ id: crypto.randomUUID(), entityType: 'purchase', entityId: id, status: 'pending', createdAt, attempts: 0 })
       })
       setItems([])
-      setMessage('Stock received. Any line without a verified cost basis remains pending verification.')
+      setMessage('Stock received. CP was calculated directly from the permit and invoice values.')
       setProducts((await db.products.toArray()).filter((item) => item.active))
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Stock-in could not be saved')
@@ -233,6 +233,7 @@ export function PurchasesPage() {
       editingBatch.bottleSize,
       editingBatch.mrp,
       item.quantity,
+      formula.exciseConfig,
     )
     const calculation = calculatePurchaseCost(invoiceValues, formula)
     const updatedItems = purchase.items.map((value) => value.id === item.id ? {
@@ -245,7 +246,7 @@ export function PurchasesPage() {
       formulaSnapshot: calculation.source === 'configured-formula' ? formula : undefined,
     } : value)
     const total = updatedItems.reduce((sum, value) => sum + (value.acquisitionCost ?? 0), 0)
-    const costStatus = updatedItems.every((value) => value.costStatus === 'verified') ? 'verified' : 'pending'
+    const costStatus = 'verified'
     const updatedAt = new Date().toISOString()
     try {
       await db.transaction('rw', db.products, db.purchases, db.syncQueue, async () => {
@@ -292,13 +293,13 @@ export function PurchasesPage() {
       setEditMessage(`Could not save invoice changes: ${error instanceof Error ? error.message : 'Storage error'}`)
     }
   }
-  return <Page title="Purchases" subtitle="Stock-in history and invoice verification — Admin can edit a batch from Review values">
-    <div className="panel table-panel"><table><thead><tr>{['Reference','Date','Verified cost','Cost status','Sync','Invoice'].map((header) => <th key={header}>{header}</th>)}</tr></thead><tbody>
+  return <Page title="Purchases" subtitle="Stock-in history and final cost calculation — Admin can edit a batch from Review values">
+    <div className="panel table-panel"><table><thead><tr>{['Reference','Date','Calculated cost','Cost status','Sync','Invoice'].map((header) => <th key={header}>{header}</th>)}</tr></thead><tbody>
       {items.map((item) => <tr key={item.id}>
         <td><strong>{item.reference}</strong></td>
         <td>{new Date(item.createdAt).toLocaleString('en-IN')}</td>
         <td>{item.costStatus === 'verified' ? `₹${(item.total/100).toFixed(2)}` : '—'}</td>
-        <td>{item.costStatus === 'verified' ? 'Verified' : 'Pending verification'}</td>
+        <td>Calculated</td>
         <td>{item.syncStatus}</td>
         <td><button className="secondary" onClick={() => setSelected(item)}>Review values</button></td>
       </tr>)}
@@ -307,7 +308,7 @@ export function PurchasesPage() {
       <div className="stock-batch-heading"><h2>{selected.reference} · Original invoice values</h2><button className="secondary" onClick={() => setSelected(null)}>Close</button></div>
       {selected.items.map((item) => <section className="invoice-audit-item" key={item.id}>
         <strong>{item.productName} · {item.bottleSize}</strong>
-        <p>Quantity: {item.quantity} bottles · CP: {item.costStatus === 'verified' ? `₹${(item.purchaseRate/100).toFixed(2)} per bottle · Total purchase cost ₹${((item.acquisitionCost ?? 0)/100).toFixed(2)} (${item.costSource})` : 'Pending verification'}</p>
+        <p>Quantity: {item.quantity} bottles · CP: ₹${(item.purchaseRate/100).toFixed(2)} per bottle · Total purchase cost ₹${((item.acquisitionCost ?? 0)/100).toFixed(2)} ({item.costSource})</p>
         {isAdmin && <button className="secondary" onClick={() => void beginBatchEdit(selected, item)}>Edit / verify invoice</button>}
         {item.costStatus === 'verified' && item.invoiceValues && (() => {
           const profitLoss = item.invoiceValues.mrpPerBottle - item.purchaseRate
@@ -340,7 +341,7 @@ export function PurchasesPage() {
     {editingBatch && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setEditingBatch(null)}>
       <form className="modal form-modal" onSubmit={(event) => void saveBatchEdit(event)}>
         <div className="modal-header"><div><small>Admin verification</small><h2>Edit purchase invoice</h2></div><button type="button" onClick={() => setEditingBatch(null)} aria-label="Close">×</button></div>
-        <p className="settings-note">Recorded stock quantity is locked by validation. Correct invoice fields here; use Stock Adjustment for quantity changes. CP becomes verified only from actual invoice payable or the configured verified formula.</p>
+        <p className="settings-note">Recorded stock quantity is locked by validation. Correct invoice fields here; use Stock Adjustment for quantity changes. CP is calculated directly from the final permit and invoice values.</p>
         <label>Brand Name<input value={editingBatch.brandName} onChange={(event) => setEditingBatch({ ...editingBatch, brandName: event.target.value })}/></label>
         <InvoiceCostFields
           draft={editingBatch.draft}

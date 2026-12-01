@@ -38,7 +38,7 @@ export interface Product {
   sku: string
   purchasePrice: number
   purchasePriceStatus?: 'verified' | 'pending'
-  purchasePriceSource?: 'actual-invoice-payable' | 'configured-formula' | 'pending'
+  purchasePriceSource?: 'actual-invoice-payable' | 'configured-formula' | 'permit-calculation' | 'pending'
   sellingPrice: number
   mrp: number
   taxRate: number
@@ -145,7 +145,7 @@ export interface PurchaseItem {
   purchaseRate: number
   acquisitionCost?: number
   costStatus?: 'verified' | 'pending'
-  costSource?: 'actual-invoice-payable' | 'configured-formula' | 'pending'
+  costSource?: 'actual-invoice-payable' | 'configured-formula' | 'permit-calculation' | 'pending'
   invoiceValues?: PurchaseInvoiceValues
   formulaSnapshot?: CostFormulaConfig
   batchNumber?: string
@@ -158,7 +158,24 @@ export interface CostFormulaConfig {
   verified: boolean
   verifiedReference: string
   components: Partial<Record<CostFormulaComponent, 'add' | 'subtract'>>
+  exciseConfig?: ExciseConfig
   updatedAt?: string
+}
+
+export type ExciseTpfBasis = 'BL' | 'CASE'
+
+export interface ExciseCategoryConfig {
+  name: string
+  multiplier: number
+  minFloor: number
+  stdMl: number
+  tpfBasis: ExciseTpfBasis
+  tpfRate: number
+}
+
+export interface ExciseConfig {
+  categories: ExciseCategoryConfig[]
+  brandTpfOverrides: Record<string, number>
 }
 
 export interface PurchaseInvoiceValues {
@@ -168,6 +185,7 @@ export interface PurchaseInvoiceValues {
     looseBottles: string
     bottleSizeMl: string
     mrpPerBottle: string
+    exciseCategory: string
     invoiceTotalMrp: string
     adValorem: string
     vatAmount: string

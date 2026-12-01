@@ -1,4 +1,5 @@
 import { db } from '../db/database'
+import { DEFAULT_EXCISE_CONFIG } from './costingService'
 
 const legacySeededAccounts = [
   { id: 'admin-1', pinHash: '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9' },
@@ -33,6 +34,20 @@ export async function seedDatabase() {
 
     if (!await db.settings.get('shop')) {
       await db.settings.put({ key: 'shop', shopName: 'WineBar Guwahati', address: 'Guwahati, Assam', phone: '', gst: '', businessBoundaryHour: 0, timezone: 'Asia/Kolkata' })
+    }
+
+    const costFormula = await db.settings.get('costFormula')
+    if (!costFormula) {
+      await db.settings.put({
+        key: 'costFormula',
+        enabled: false,
+        verified: false,
+        verifiedReference: '',
+        components: {},
+        exciseConfig: DEFAULT_EXCISE_CONFIG,
+      })
+    } else if (!costFormula.exciseConfig) {
+      await db.settings.put({ ...costFormula, exciseConfig: DEFAULT_EXCISE_CONFIG })
     }
 
   })

@@ -33,7 +33,7 @@ interface CatalogResponse {
     sku?: string | null
     purchase_price?: number | string | null
     purchase_price_status?: 'verified' | 'pending' | null
-    purchase_price_source?: 'actual-invoice-payable' | 'configured-formula' | 'pending' | null
+      purchase_price_source?: 'actual-invoice-payable' | 'configured-formula' | 'permit-calculation' | 'pending' | null
     selling_price?: number | string | null
     mrp?: number | string | null
     tax_rate?: number | string | null

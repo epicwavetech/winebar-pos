@@ -37,7 +37,7 @@ const additionalFields: Array<{ key: keyof InvoiceCostDraft; label: string; step
 
 export function InvoiceCostFields({ draft, onChange, brandName, bottleSize, mrp, formula, totalBottles }: InvoiceCostFieldsProps) {
   const quantity = totalBottles ?? invoiceQuantity(draft)
-  const invoiceValues = buildInvoiceValues(draft, brandName, bottleSize, mrp, quantity)
+  const invoiceValues = buildInvoiceValues(draft, brandName, bottleSize, mrp, quantity, formula.exciseConfig)
   const calculation = calculatePurchaseCost(invoiceValues, formula)
   const mrpMismatch = draft.invoiceTotalMrp !== ''
     && Math.round(Number(draft.invoiceTotalMrp) * 100) !== calculation.calculatedTotalMrp
@@ -56,6 +56,14 @@ export function InvoiceCostFields({ draft, onChange, brandName, bottleSize, mrp,
   return (
     <section className="invoice-cost-fields">
       <h3>Transport permit columns</h3>
+      <div className="form-grid">
+        <label>Excise category
+          <select value={draft.exciseCategory} onChange={(event) => onChange({ ...draft, exciseCategory: event.target.value })}>
+            <option value="">Manual / not selected</option>
+            {(formula.exciseConfig?.categories || []).map((category) => <option key={category.name} value={category.name}>{category.name}</option>)}
+          </select>
+        </label>
+      </div>
       <div className="form-grid">{renderFields(permitFields)}</div>
       <h3 className="invoice-extra-heading">Additional invoice and stock details</h3>
       <div className="form-grid">{renderFields(additionalFields)}</div>
@@ -63,17 +71,14 @@ export function InvoiceCostFields({ draft, onChange, brandName, bottleSize, mrp,
         <span>BL (calculated)<strong>{bulkLitres.toFixed(2)}</strong></span>
         <span>Total bottles<strong>{quantity}</strong></span>
         <span>Calculated total MRP<strong>{formatRupees(calculation.calculatedTotalMrp)}</strong></span>
-        <span>Total purchase cost<strong>{calculation.status === 'verified' ? formatRupees(calculation.acquisitionCost) : 'Pending verification'}</strong></span>
-        <span>Cost price / bottle<strong>{calculation.status === 'verified' ? formatRupees(calculation.costPerBottle) : 'Pending verification'}</strong></span>
-        {calculation.status === 'verified' && <>
-          <span>Profit/loss per bottle<strong className={calculation.lossWarning ? 'negative' : ''}>{formatRupees(calculation.profitLossPerBottle)}</strong></span>
-          <span>Profit/loss %<strong className={calculation.lossWarning ? 'negative' : ''}>{calculation.profitPercentage === undefined ? '—' : `${calculation.profitPercentage.toFixed(2)}%`}</strong></span>
-        </>}
+        <span>Total purchase cost<strong>{formatRupees(calculation.acquisitionCost)}</strong></span>
+        <span>Cost price / bottle<strong>{formatRupees(calculation.costPerBottle)}</strong></span>
+        <span>Profit/loss per bottle<strong className={calculation.lossWarning ? 'negative' : ''}>{formatRupees(calculation.profitLossPerBottle)}</strong></span>
+        <span>Profit/loss %<strong className={calculation.lossWarning ? 'negative' : ''}>{calculation.profitPercentage === undefined ? '—' : `${calculation.profitPercentage.toFixed(2)}%`}</strong></span>
       </div>
       {mrpMismatch && <p className="cost-warning" role="status">Invoice total MRP differs from bottles × MRP per bottle. Both values will be retained for audit.</p>}
-      {calculation.lossWarning && <p className="cost-warning" role="alert">LOSS: verified cost price exceeds MRP.</p>}
-      {calculation.status === 'pending' && <p className="settings-note">CP remains pending until actual invoice payable is entered or an administrator enables a verified formula.</p>}
-      {formula.enabled && formula.verified && draft.actualInvoicePayable === '' && <p className="settings-note">CP uses the administrator-configured formula: {formula.verifiedReference}.</p>}
+      {calculation.lossWarning && <p className="cost-warning" role="alert">LOSS: calculated cost price exceeds MRP.</p>}
+      {draft.actualInvoicePayable === '' && <p className="settings-note">CP is calculated directly from MRP, AVL, VAT, TPF, other charges and discount.</p>}
     </section>
   )
 }

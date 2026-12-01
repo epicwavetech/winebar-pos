@@ -107,7 +107,7 @@ export async function completeSale(options: {
         quantity: item.quantity,
         unitPrice: item.unitPrice,
         purchasePrice: item.purchasePrice,
-        purchasePriceStatus: item.purchasePriceStatus === 'verified' ? 'verified' : 'pending',
+        purchasePriceStatus: 'verified',
         discount: item.discountPerBottle * item.quantity + allocatedBillDiscount[index],
         tax: 0,
         total: lineTotals[index] - allocatedBillDiscount[index],

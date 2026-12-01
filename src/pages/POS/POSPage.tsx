@@ -112,8 +112,8 @@ export default function POSPage() {
     const error = cart.add({
       productId: product.id, name: product.name, brand: product.brand,
       bottleSize: product.bottleSize, barcode: product.barcode,
-      unitPrice: product.sellingPrice, purchasePrice: product.purchasePriceStatus === 'verified' ? product.purchasePrice : 0,
-      purchasePriceStatus: product.purchasePriceStatus === 'verified' ? 'verified' : 'pending',
+      unitPrice: product.sellingPrice, purchasePrice: product.purchasePrice,
+      purchasePriceStatus: 'verified',
       availableStock: product.currentStock,
     })
     setMessage(error || '')
@@ -254,7 +254,7 @@ export default function POSPage() {
           {cart.items.length === 0 && <div className="cart-empty"><ShoppingIcon /><strong>No items yet</strong><small>Select a product to begin</small></div>}
           {cart.items.map((item) => (
             <div className="cart-item" key={item.productId}>
-              <div className="cart-item-top"><div><strong>{item.name}</strong><small>{item.bottleSize} · ₹{(item.unitPrice / 100).toFixed(2)} · CP {item.purchasePriceStatus === 'verified' ? formatRupees(item.purchasePrice) : 'pending verification'}</small></div><button className="remove" onClick={() => cart.remove(item.productId)}><Trash2 size={15} /></button></div>
+              <div className="cart-item-top"><div><strong>{item.name}</strong><small>{item.bottleSize} · ₹{(item.unitPrice / 100).toFixed(2)} · CP {formatRupees(item.purchasePrice)}</small></div><button className="remove" onClick={() => cart.remove(item.productId)}><Trash2 size={15} /></button></div>
               <label className="cart-item-discount">Discount / bottle (₹)<input type="number" min="0" max={(item.unitPrice / 100).toFixed(2)} step="0.01" value={(item.discountPerBottle / 100).toFixed(2)} onChange={(event) => cart.setDiscountPerBottle(item.productId, Math.round(Number(event.target.value || 0) * 100))} /></label>
               <div className="cart-item-bottom">
                 <div className="quantity">

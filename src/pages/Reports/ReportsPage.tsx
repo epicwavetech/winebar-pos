@@ -50,7 +50,7 @@ export default function ReportsPage() {
         const products = await db.products.toArray()
         const filtered = selected === 'Low stock' ? products.filter((product) => product.currentStock <= product.minimumStock) : products
         nextHeaders = ['Product','Brand','Size','Stock','Minimum','Verified value']
-        nextRows = filtered.map((product) => [product.name,product.brand,product.bottleSize,product.currentStock,product.minimumStock,product.purchasePriceStatus === 'verified' ? (product.currentStock * product.purchasePrice / 100).toFixed(2) : 'Pending verification'])
+        nextRows = filtered.map((product) => [product.name,product.brand,product.bottleSize,product.currentStock,product.minimumStock,(product.currentStock * product.purchasePrice / 100).toFixed(2)])
       } else if (selected === 'Stock-in' || selected === 'Inventory movement' || selected === 'Stock-out' || selected === 'Stock adjustments') {
         const transactions = (await db.inventoryTransactions.toArray()).filter((item) => {
           const time = new Date(item.createdAt).getTime()
@@ -69,12 +69,10 @@ export default function ReportsPage() {
         nextRows = expenses.map((item) => [item.title,item.date,item.category,item.paymentMethod,(item.amount/100).toFixed(2)])
       } else if (selected === 'Gross profit estimate') {
         const items = await db.saleItems.toArray()
-        const verifiedItems = items.filter((item) => item.purchasePriceStatus === 'verified')
-        const gross = verifiedItems.reduce((sum, item) => sum + item.total, 0)
-        const cost = verifiedItems.reduce((sum, item) => sum + item.purchasePrice * item.quantity, 0)
-        const pendingBottles = items.filter((item) => item.purchasePriceStatus !== 'verified').reduce((sum, item) => sum + item.quantity, 0)
+        const gross = items.reduce((sum, item) => sum + item.total, 0)
+        const cost = items.reduce((sum, item) => sum + item.purchasePrice * item.quantity, 0)
         nextHeaders = ['Metric','Amount']
-        nextRows = [['Sales with verified CP',(gross/100).toFixed(2)],['Verified product cost',(cost/100).toFixed(2)],['Estimated gross profit on verified-cost sales',((gross-cost)/100).toFixed(2)],['Bottles sold with CP pending verification',String(pendingBottles)]]
+        nextRows = [['Sales with calculated CP',(gross/100).toFixed(2)],['Calculated product cost',(cost/100).toFixed(2)],['Estimated gross profit on calculated-cost sales',((gross-cost)/100).toFixed(2)]]
       } else {
         const settlements = (await db.settlements.toArray()).filter((item) => item.businessDate >= from && item.businessDate <= to)
         nextHeaders = ['Date','Opening Cash','Cash Sales','Expected Cash','Actual Cash','Status']

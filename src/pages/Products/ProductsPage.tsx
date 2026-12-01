@@ -106,7 +106,7 @@ export default function ProductsPage() {
       return
     }
     const invoiceValues = !editingProduct && openingStock > 0
-      ? buildInvoiceValues(invoiceDraft, form.brand, form.bottleSize, Math.round(Number(form.mrp || 0) * 100), openingStock)
+      ? buildInvoiceValues(invoiceDraft, form.brand, form.bottleSize, Math.round(Number(form.mrp || 0) * 100), openingStock, formula.exciseConfig)
       : undefined
     const calculation = invoiceValues ? calculatePurchaseCost(invoiceValues, formula) : undefined
     const product: Product = {
@@ -191,12 +191,12 @@ export default function ProductsPage() {
   const filtered = products.filter((product) => `${product.name} ${product.brand} ${product.barcode}`.toLowerCase().includes(search.toLowerCase()))
   const exportProducts = () => {
     const headers = ['name','brand','categoryId','bottleSize','barcode','sku','purchasePrice','purchasePriceStatus','sellingPrice','mrp','openingStock','minimumStock','active']
-    const rows = filtered.map((product) => [product.name,product.brand,product.categoryId,product.bottleSize,product.barcode,product.sku,product.purchasePriceStatus === 'verified' ? (product.purchasePrice/100).toFixed(2) : '',product.purchasePriceStatus || 'pending',(product.sellingPrice/100).toFixed(2),(product.mrp/100).toFixed(2),product.openingStock,product.minimumStock,product.active ? 'true' : 'false'])
+    const rows = filtered.map((product) => [product.name,product.brand,product.categoryId,product.bottleSize,product.barcode,product.sku,(product.purchasePrice/100).toFixed(2),'calculated',(product.sellingPrice/100).toFixed(2),(product.mrp/100).toFixed(2),product.openingStock,product.minimumStock,product.active ? 'true' : 'false'])
     exportExcel('products.xlsx', 'Products', headers, rows)
   }
   const exportCsv = () => {
     const headers = ['name','brand','categoryId','bottleSize','barcode','sku','purchasePrice','purchasePriceStatus','sellingPrice','mrp','openingStock','minimumStock','active']
-    const rows = filtered.map((product) => [product.name,product.brand,product.categoryId,product.bottleSize,product.barcode,product.sku,product.purchasePriceStatus === 'verified' ? (product.purchasePrice/100).toFixed(2) : '',product.purchasePriceStatus || 'pending',(product.sellingPrice/100).toFixed(2),(product.mrp/100).toFixed(2),product.openingStock,product.minimumStock,product.active ? 'true' : 'false'])
+    const rows = filtered.map((product) => [product.name,product.brand,product.categoryId,product.bottleSize,product.barcode,product.sku,(product.purchasePrice/100).toFixed(2),'calculated',(product.sellingPrice/100).toFixed(2),(product.mrp/100).toFixed(2),product.openingStock,product.minimumStock,product.active ? 'true' : 'false'])
     downloadCsv('products.csv', headers, rows)
   }
   const importProducts = async (file?: File) => {
@@ -215,7 +215,7 @@ export default function ProductsPage() {
             id: crypto.randomUUID(), name: String(row.name), brand: String(row.brand || ''),
             categoryId, bottleSize: String(row.bottleSize || '750 ml'), barcode: String(row.barcode),
             sku: String(row.sku || row.barcode), purchasePrice: Math.round(Number(row.purchasePrice || 0) * 100),
-            purchasePriceStatus: 'pending', purchasePriceSource: 'pending',
+            purchasePriceStatus: 'verified', purchasePriceSource: 'permit-calculation',
             sellingPrice: Math.round(Number(row.sellingPrice || 0) * 100), mrp: Math.round(Number(row.mrp || row.sellingPrice || 0) * 100),
             taxRate: 0, openingStock, currentStock: openingStock, minimumStock: Number(row.minimumStock || 10),
             active: String(row.active || 'true').toLowerCase() !== 'false',
@@ -245,7 +245,7 @@ export default function ProductsPage() {
         <table><thead><tr><th>Product</th><th>Brand Name</th><th>ML</th><th>Barcode</th><th>CP</th><th>MRP</th><th>Profit/Loss</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>{filtered.map((product) => {
             const metrics = productCostMetrics(product)
-            return <tr key={product.id}><td><strong>{product.name}</strong></td><td>{product.brand}</td><td>{product.bottleSize}</td><td>{product.barcode}</td><td>{metrics.verified ? formatRupees(metrics.costPerBottle) : 'Pending verification'}</td><td>{formatRupees(product.mrp)}</td><td>{metrics.verified ? <span className={metrics.lossWarning ? 'loss-warning' : ''}>{formatRupees(metrics.profitLossPerBottle)}{metrics.profitPercentage === undefined ? '' : ` · ${metrics.profitPercentage.toFixed(2)}%`}{metrics.lossWarning ? ' · LOSS' : ''}</span> : '—'}</td><td><span className={product.currentStock <= product.minimumStock ? 'badge danger' : 'badge'}>{product.currentStock}</span></td><td><span className={product.active ? 'badge success' : 'badge'}>{product.active ? 'Active' : 'Inactive'}</span></td><td><div className="row-actions"><button className="secondary" onClick={() => beginEdit(product)} aria-label={`Edit ${product.name}`} title="Edit"><Pencil size={14}/></button>{product.active ? <button className="secondary danger-action" onClick={() => deleteProduct(product)} aria-label={`Delete ${product.name}`} title="Delete"><Trash2 size={14}/></button> : <button className="secondary" onClick={() => restoreProduct(product)} aria-label={`Restore ${product.name}`} title="Restore"><RotateCcw size={14}/></button>}</div></td></tr>
+            return <tr key={product.id}><td><strong>{product.name}</strong></td><td>{product.brand}</td><td>{product.bottleSize}</td><td>{product.barcode}</td><td>{formatRupees(metrics.costPerBottle)}</td><td>{formatRupees(product.mrp)}</td><td><span className={metrics.lossWarning ? 'loss-warning' : ''}>{formatRupees(metrics.profitLossPerBottle)}{metrics.profitPercentage === undefined ? '' : ` · ${metrics.profitPercentage.toFixed(2)}%`}{metrics.lossWarning ? ' · LOSS' : ''}</span></td><td><span className={product.currentStock <= product.minimumStock ? 'badge danger' : 'badge'}>{product.currentStock}</span></td><td><span className={product.active ? 'badge success' : 'badge'}>{product.active ? 'Active' : 'Inactive'}</span></td><td><div className="row-actions"><button className="secondary" onClick={() => beginEdit(product)} aria-label={`Edit ${product.name}`} title="Edit"><Pencil size={14}/></button>{product.active ? <button className="secondary danger-action" onClick={() => deleteProduct(product)} aria-label={`Delete ${product.name}`} title="Delete"><Trash2 size={14}/></button> : <button className="secondary" onClick={() => restoreProduct(product)} aria-label={`Restore ${product.name}`} title="Restore"><RotateCcw size={14}/></button>}</div></td></tr>
           })}</tbody>
         </table>
       </div>
