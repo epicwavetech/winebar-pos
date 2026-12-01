@@ -166,6 +166,31 @@ button { cursor:pointer; }
 .excise-category-settings input,.excise-category-settings select{width:100%;min-width:0;height:40px!important}
 .excise-category-settings>label{margin-top:10px}
 .excise-category-settings textarea{width:100%;min-height:82px;resize:vertical;border:1px solid var(--border);border-radius:8px;background:var(--panel);color:var(--text);padding:10px;font:inherit;font-size:12px}
+.excise-rate-grid{width:100%;border:1px solid var(--border);border-radius:10px;background:var(--panel);overflow:hidden}
+.excise-rate-header,.excise-rate-row{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(118px,.9fr) minmax(118px,.9fr) minmax(92px,.7fr) minmax(105px,.75fr) minmax(145px,1fr);align-items:center}
+.excise-rate-header{min-height:46px;background:var(--bg);border-bottom:1px solid var(--border)}
+.excise-rate-header span{padding:8px 10px;font-size:11px;font-weight:800;color:var(--muted);white-space:nowrap}
+.excise-rate-row{min-height:58px;border-bottom:1px solid var(--border)}
+.excise-rate-row:last-child{border-bottom:0}
+.excise-category-name,.excise-rate-row label{min-width:0;padding:8px 10px}
+.excise-category-name strong{display:block;font-size:12px;line-height:1.35}
+.excise-rate-row label{display:flex;flex-direction:column;gap:0}
+.excise-rate-row label::before{display:none}
+.excise-rate-row input,.excise-rate-row select{width:100%;height:40px!important;min-width:0}
+.excise-rate-grid label{font-weight:400}
+@media(min-width:761px) and (max-width:1050px){
+  .excise-rate-grid{overflow-x:auto}
+  .excise-rate-header,.excise-rate-row{min-width:850px}
+}
+@media(max-width:760px){
+  .excise-rate-grid{overflow:visible;border:0;background:transparent}
+  .excise-rate-header{display:none}
+  .excise-rate-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+  .excise-category-name{grid-column:1/-1;padding:0 0 8px;border-bottom:1px solid var(--border)}
+  .excise-rate-row label{padding:0;gap:5px}
+  .excise-rate-row label::before{content:attr(data-label);display:block;font-size:10px;font-weight:800;color:var(--muted)}
+  .excise-rate-row input,.excise-rate-row select{height:38px!important}
+}
 @media(max-width:760px){
   .excise-category-settings .table-wrap{overflow:visible;border:0;background:transparent}
   .excise-category-settings table{min-width:0;table-layout:auto}
