@@ -131,24 +131,24 @@ export default function SettingsPage() {
                   <thead><tr>{['Category','AVL multiplier','Min floor','Std ML','TPF basis','TPF / BL or case'].map((header) => <th key={header}>{header}</th>)}</tr></thead>
                   <tbody>{costFormula.exciseConfig.categories.map((category, categoryIndex) => (
                     <tr key={category.name}>
-                      <td>{category.name}</td>
-                      <td><input type="number" step="0.0001" value={category.multiplier} onChange={(event) => {
+                      <td data-label="Category"><strong>{category.name}</strong></td>
+                      <td data-label="AVL multiplier"><input type="number" step="0.0001" value={category.multiplier} onChange={(event) => {
                         const categories = costFormula.exciseConfig!.categories.map((value, index) => index === categoryIndex ? { ...value, multiplier: Number(event.target.value) } : value)
                         setCostFormula({ ...costFormula, exciseConfig: { ...costFormula.exciseConfig!, categories } })
                       }}/></td>
-                      <td><input type="number" step="0.01" value={category.minFloor} onChange={(event) => {
+                      <td data-label="Min floor"><input type="number" step="0.01" value={category.minFloor} onChange={(event) => {
                         const categories = costFormula.exciseConfig!.categories.map((value, index) => index === categoryIndex ? { ...value, minFloor: Number(event.target.value) } : value)
                         setCostFormula({ ...costFormula, exciseConfig: { ...costFormula.exciseConfig!, categories } })
                       }}/></td>
-                      <td><input type="number" value={category.stdMl} onChange={(event) => {
+                      <td data-label="Std ML"><input type="number" value={category.stdMl} onChange={(event) => {
                         const categories = costFormula.exciseConfig!.categories.map((value, index) => index === categoryIndex ? { ...value, stdMl: Number(event.target.value) } : value)
                         setCostFormula({ ...costFormula, exciseConfig: { ...costFormula.exciseConfig!, categories } })
                       }}/></td>
-                      <td><select value={category.tpfBasis} onChange={(event) => {
+                      <td data-label="TPF basis"><select value={category.tpfBasis} onChange={(event) => {
                         const categories = costFormula.exciseConfig!.categories.map((value, index) => index === categoryIndex ? { ...value, tpfBasis: event.target.value as 'BL' | 'CASE' } : value)
                         setCostFormula({ ...costFormula, exciseConfig: { ...costFormula.exciseConfig!, categories } })
                       }}><option value="BL">BL</option><option value="CASE">Case</option></select></td>
-                      <td><input type="number" step="0.0001" value={category.tpfRate} onChange={(event) => {
+                      <td data-label="TPF / BL or case"><input type="number" step="0.0001" value={category.tpfRate} onChange={(event) => {
                         const categories = costFormula.exciseConfig!.categories.map((value, index) => index === categoryIndex ? { ...value, tpfRate: Number(event.target.value) } : value)
                         setCostFormula({ ...costFormula, exciseConfig: { ...costFormula.exciseConfig!, categories } })
                       }}/></td>
