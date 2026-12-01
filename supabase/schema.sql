@@ -427,8 +427,103 @@ declare
   v_id text := payload->>'id';
   v_customer_id text := nullif(payload->>'customerId','');
   v_credit_amount bigint;
+  v_payment_amount bigint;
+  v_calculated_subtotal bigint;
+  v_calculated_discount bigint;
+  v_calculated_total bigint;
+  v_server_subtotal bigint;
+  v_server_discount bigint;
+  v_server_total bigint;
+  v_item_count int;
+  v_quantity int;
+  v_product_stock int;
   v_inserted int;
 begin
+  if v_id is null or length(v_id) = 0
+    or nullif(payload->>'idempotencyKey','') is null
+    or nullif(payload->>'invoiceNumber','') is null
+    or payload->'items' is null
+    or jsonb_array_length(payload->'items') = 0
+  then
+    raise exception 'Sale id, idempotency key, invoice number, and items are required';
+  end if;
+
+  if exists (
+    select 1
+    from jsonb_array_elements(payload->'items') i
+    where coalesce((i->>'quantity')::int,0) <= 0
+      or coalesce((i->>'unitPrice')::bigint,-1) < 0
+      or coalesce((i->>'discount')::bigint,-1) < 0
+      or coalesce((i->>'total')::bigint,-1) < 0
+      or nullif(i->>'productId','') is null
+  ) then
+    raise exception 'Sale items contain invalid quantities or amounts';
+  end if;
+
+  select count(*),
+         coalesce(sum((i->>'quantity')::bigint * (i->>'unitPrice')::bigint),0),
+         coalesce(sum((i->>'discount')::bigint),0),
+         coalesce(sum((i->>'total')::bigint),0)
+  into v_item_count, v_calculated_subtotal, v_calculated_discount, v_calculated_total
+  from jsonb_array_elements(payload->'items') i;
+
+  select coalesce(sum((i->>'quantity')::bigint * pr.selling_price),0),
+         coalesce(sum((i->>'discount')::bigint),0),
+         coalesce(sum(((i->>'quantity')::bigint * pr.selling_price) - (i->>'discount')::bigint),0)
+  into v_server_subtotal, v_server_discount, v_server_total
+  from jsonb_array_elements(payload->'items') i
+  join public.products pr on pr.id = i->>'productId';
+
+  if v_item_count <> (
+    select count(*)
+    from jsonb_array_elements(payload->'items') i
+    join public.products pr on pr.id = i->>'productId'
+  ) then
+    raise exception 'Sale contains an unknown product';
+  end if;
+
+  if v_server_subtotal != v_calculated_subtotal
+    or v_server_discount != v_calculated_discount
+    or v_server_total != v_calculated_total
+  then
+    raise exception 'Sale items do not match product prices';
+  end if;
+
+  if exists (
+    select 1
+    from jsonb_array_elements(payload->'items') i
+    join public.products pr on pr.id = i->>'productId'
+    where pr.active = false
+      or pr.current_stock < (i->>'quantity')::int
+  ) then
+    raise exception 'Sale contains unavailable or out-of-stock product';
+  end if;
+
+  if v_calculated_subtotal != coalesce((payload->>'subtotal')::bigint,-1)
+    or v_calculated_discount != coalesce((payload->>'discount')::bigint,-1)
+    or v_calculated_total != coalesce((payload->>'total')::bigint,-1)
+  then
+    raise exception 'Sale totals do not match its items';
+  end if;
+
+  select coalesce(sum((p->>'amount')::bigint),0)
+  into v_payment_amount
+  from jsonb_array_elements(coalesce(payload->'payments','[]'::jsonb)) p
+  where p->>'method' in ('CASH','UPI','CARD','OTHER','BTC');
+
+  if exists (
+    select 1
+    from jsonb_array_elements(coalesce(payload->'payments','[]'::jsonb)) p
+    where p->>'method' not in ('CASH','UPI','CARD','OTHER','BTC')
+      or coalesce((p->>'amount')::bigint,-1) < 0
+  ) then
+    raise exception 'Sale contains an invalid payment';
+  end if;
+
+  if v_payment_amount < coalesce((payload->>'total')::bigint,0) then
+    raise exception 'Payment is less than the sale total';
+  end if;
+
   if exists (
     select 1
     from jsonb_array_elements(coalesce(payload->'payments','[]'::jsonb)) p
@@ -438,15 +533,10 @@ begin
   end if;
 
   if v_customer_id is not null then
-    if payload->'customer'->>'name' is not null then
-      insert into public.customers (id, name, phone, created_at)
-      values (
-        v_customer_id,
-        payload->'customer'->>'name',
-        coalesce(payload->'customer'->>'phone',''),
-        coalesce((payload->'customer'->>'createdAt')::timestamptz, now())
-      )
-      on conflict (id) do nothing;
+    if not exists (
+      select 1 from public.customers where id = v_customer_id
+    ) then
+      raise exception 'Customer account not found';
     end if;
   end if;
 
@@ -461,10 +551,10 @@ begin
     coalesce(payload->>'cashierName',''),
     v_customer_id,
     (payload->>'createdAt')::timestamptz,
-    coalesce((payload->>'subtotal')::bigint,0),
-    coalesce((payload->>'discount')::bigint,0),
+    v_server_subtotal,
+    v_server_discount,
     coalesce((payload->>'tax')::bigint,0),
-    coalesce((payload->>'total')::bigint,0),
+    v_server_total,
     coalesce((payload->>'cashReceived')::bigint,0),
     coalesce((payload->>'changeReturned')::bigint,0)
   )
@@ -485,17 +575,24 @@ begin
     unit_price, purchase_price, purchase_price_status, discount, tax, total
   )
   select i->>'id', v_id,
-         (select pr.id from public.products pr where pr.id = i->>'productId'),
-         i->>'productName', coalesce(i->>'bottleSize',''),
+         pr.id,
+         pr.name, coalesce(pr.bottle_size,''),
          (i->>'quantity')::int,
-         coalesce((i->>'unitPrice')::bigint,0),
-         coalesce((i->>'purchasePrice')::bigint,0),
-         case when i->>'purchasePriceStatus' = 'verified' then 'verified' else 'pending' end,
+         pr.selling_price,
+         pr.purchase_price,
+         pr.purchase_price_status,
          coalesce((i->>'discount')::bigint,0),
          coalesce((i->>'tax')::bigint,0),
-         coalesce((i->>'total')::bigint,0)
-  from jsonb_array_elements(coalesce(payload->'items','[]'::jsonb)) i
+         ((i->>'quantity')::bigint * pr.selling_price) - coalesce((i->>'discount')::bigint,0)
+  from jsonb_array_elements(payload->'items') i
+  join public.products pr on pr.id = i->>'productId'
   on conflict (id) do nothing;
+
+  update public.products pr
+  set current_stock = pr.current_stock - (i->>'quantity')::int,
+      updated_at = now()
+  from jsonb_array_elements(payload->'items') i
+  where pr.id = i->>'productId';
 
   select coalesce(sum((p->>'amount')::bigint),0) into v_credit_amount
   from jsonb_array_elements(coalesce(payload->'payments','[]'::jsonb)) p

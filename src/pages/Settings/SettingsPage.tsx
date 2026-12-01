@@ -22,7 +22,6 @@ export default function SettingsPage() {
     timezone: 'Asia/Kolkata',
     businessBoundaryHour: '0',
     syncEndpoint: '',
-    syncApiKey: '',
   })
   const [costFormula, setCostFormula] = useState<CostFormulaConfig>(EMPTY_COST_FORMULA)
   const [saving, setSaving] = useState(false)
@@ -41,7 +40,6 @@ export default function SettingsPage() {
     db.settings.get('sync').then((value) => value && setForm((current) => ({
       ...current,
       syncEndpoint: value.endpoint || '',
-      syncApiKey: value.apiKey || '',
     })))
     db.settings.get('costFormula').then((value) => value && setCostFormula({
       ...EMPTY_COST_FORMULA,
@@ -67,7 +65,7 @@ export default function SettingsPage() {
           timezone: form.timezone,
           businessBoundaryHour: Number(form.businessBoundaryHour),
         })
-        await db.settings.put({ key: 'sync', endpoint: form.syncEndpoint, apiKey: form.syncApiKey })
+        await db.settings.put({ key: 'sync', endpoint: form.syncEndpoint })
         await db.settings.put({ key: 'costFormula', ...savedFormula })
       })
       setCostFormula(savedFormula)
@@ -93,9 +91,8 @@ export default function SettingsPage() {
           <label>Timezone<input value={form.timezone} onChange={(event) => setForm({ ...form, timezone: event.target.value })}/></label>
           <label>Business-day boundary hour (0–23)<input type="number" min="0" max="23" value={form.businessBoundaryHour} onChange={(event) => setForm({ ...form, businessBoundaryHour: event.target.value })}/></label>
           <label>Server synchronization endpoint<input value={form.syncEndpoint} onChange={(event) => setForm({ ...form, syncEndpoint: event.target.value })} placeholder="/api (default)"/></label>
-          <label>Sync API key<input type="password" value={form.syncApiKey} onChange={(event) => setForm({ ...form, syncApiKey: event.target.value })} placeholder="Same value as SYNC_API_KEY on Vercel"/></label>
         </div>
-        <p className="settings-note">Sync settings are stored in this browser only. Enter the same API key on each device to share products.</p>
+        <p className="settings-note">Sync settings are stored in this browser only. Sign in online to authorize synchronization on each device.</p>
         <p className="settings-note">Receipts print at 80mm through the browser dialog. Connect the USB printer and select it with 80mm paper configured.</p>
         <section className="cost-formula-settings">
           <h2>Verified purchase cost formula</h2>

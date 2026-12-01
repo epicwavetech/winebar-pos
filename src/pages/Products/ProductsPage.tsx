@@ -35,6 +35,7 @@ export default function ProductsPage() {
   const [importMessage, setImportMessage] = useState('')
   const [formMessage, setFormMessage] = useState('')
   const currentUserId = useAuthStore((state) => state.user?.id || 'admin-1')
+  const currentUserRole = useAuthStore((state) => state.user?.role)
 
   const load = () => db.products.toArray().then(setProducts)
   useEffect(() => {
@@ -201,6 +202,10 @@ export default function ProductsPage() {
   }
   const importProducts = async (file?: File) => {
     if (!file) return
+    if (currentUserRole !== 'ADMIN') {
+      setImportMessage('Only administrators can import products.')
+      return
+    }
     try {
       const buffer = await file.arrayBuffer()
       const workbook = XLSX.read(buffer)
@@ -210,13 +215,22 @@ export default function ProductsPage() {
         for (const row of rows) {
           if (!row.name || !row.barcode) continue
           const openingStock = Number(row.openingStock || 0)
+          const purchasePrice = Number(row.purchasePrice || 0)
+          const sellingPrice = Number(row.sellingPrice || 0)
+          const mrp = Number(row.mrp || row.sellingPrice || 0)
+          if (!Number.isFinite(openingStock) || !Number.isInteger(openingStock) || openingStock < 0
+            || !Number.isFinite(purchasePrice) || purchasePrice < 0
+            || !Number.isFinite(sellingPrice) || sellingPrice < 0
+            || !Number.isFinite(mrp) || mrp < 0) {
+            throw new Error(`Invalid numeric values for product ${String(row.name)}`)
+          }
           const categoryId = row.categoryId || categories[0]?.id || 'cat-other'
           const product: Product = {
             id: crypto.randomUUID(), name: String(row.name), brand: String(row.brand || ''),
             categoryId, bottleSize: String(row.bottleSize || '750 ml'), barcode: String(row.barcode),
-            sku: String(row.sku || row.barcode), purchasePrice: Math.round(Number(row.purchasePrice || 0) * 100),
-            purchasePriceStatus: 'verified', purchasePriceSource: 'permit-calculation',
-            sellingPrice: Math.round(Number(row.sellingPrice || 0) * 100), mrp: Math.round(Number(row.mrp || row.sellingPrice || 0) * 100),
+            sku: String(row.sku || row.barcode), purchasePrice: Math.round(purchasePrice * 100),
+            purchasePriceStatus: 'pending', purchasePriceSource: 'pending',
+            sellingPrice: Math.round(sellingPrice * 100), mrp: Math.round(mrp * 100),
             taxRate: 0, openingStock, currentStock: openingStock, minimumStock: Number(row.minimumStock || 10),
             active: String(row.active || 'true').toLowerCase() !== 'false',
             createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),

@@ -127,9 +127,9 @@ async function runSync(): Promise<SyncResult> {
   let catalogProducts: number | undefined
   const setting = await db.settings.get('sync')
   const base = (setting?.endpoint?.trim() || DEFAULT_ENDPOINT).replace(/\/$/, '')
-  const apiKey: string = setting?.apiKey?.trim() || ''
   const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' }
-  if (apiKey) headers['x-api-key'] = apiKey
+  const accessToken = sessionStorage.getItem('winebar-auth-token')
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`
 
   // 1. Health check (also verifies the API key and the database connection)
   try {
