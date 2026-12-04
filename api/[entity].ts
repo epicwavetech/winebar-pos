@@ -196,7 +196,22 @@ async function handle(request: Request): Promise<Response> {
         if (!await requireUser(request, ['ADMIN', 'MANAGER', 'INVENTORY_STAFF'])) {
           return reply({ error: 'Inventory access requires an authorized role' }, 403)
         }
-        await upsertChunks('inventory_transactions', (body.transactions ?? []).map(toLedger))
+        const transactions = (body.transactions ?? []).map(toLedger)
+        for (let i = 0; i < transactions.length; i += 500) {
+          const chunk = transactions.slice(i, i + 500)
+          const productIds = [...new Set(chunk.flatMap((transaction) => transaction.product_id ? [transaction.product_id] : []))]
+          if (productIds.length) {
+            const { data, error } = await client.from('products').select('id').in('id', productIds)
+            if (error) throw new Error(`products: ${error.message}`)
+            const existingProductIds = new Set((data ?? []).map((product) => product.id))
+            for (const transaction of chunk) {
+              if (transaction.product_id && !existingProductIds.has(transaction.product_id)) {
+                transaction.product_id = null
+              }
+            }
+          }
+          await upsertChunks('inventory_transactions', chunk)
+        }
         return reply({ ok: true })
 
       case 'sales': {
