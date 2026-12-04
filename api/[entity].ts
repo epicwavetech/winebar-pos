@@ -185,7 +185,7 @@ async function handle(request: Request): Promise<Response> {
       }
 
       case 'catalog':
-        if (!await requireUser(request, ['ADMIN', 'MANAGER', 'INVENTORY_STAFF'])) {
+        if (!await requireUser(request, ['ADMIN', 'MANAGER', 'CASHIER', 'INVENTORY_STAFF'])) {
           return reply({ error: 'Catalog access requires an authorized role' }, 403)
         }
         await upsertChunks('categories', (body.categories ?? []).map(toCategory))
@@ -193,7 +193,7 @@ async function handle(request: Request): Promise<Response> {
         return reply({ ok: true })
 
       case 'inventory':
-        if (!await requireUser(request, ['ADMIN', 'MANAGER', 'INVENTORY_STAFF'])) {
+        if (!await requireUser(request, ['ADMIN', 'MANAGER', 'CASHIER', 'INVENTORY_STAFF'])) {
           return reply({ error: 'Inventory access requires an authorized role' }, 403)
         }
         const transactions = (body.transactions ?? []).map(toLedger)
@@ -224,7 +224,7 @@ async function handle(request: Request): Promise<Response> {
       }
 
       case 'purchases': {
-        if (!await requireUser(request, ['ADMIN', 'MANAGER', 'INVENTORY_STAFF'])) {
+        if (!await requireUser(request, ['ADMIN', 'MANAGER', 'CASHIER', 'INVENTORY_STAFF'])) {
           return reply({ error: 'Purchase access requires an authorized role' }, 403)
         }
         await upsertChunks('purchases', [{
