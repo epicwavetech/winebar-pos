@@ -243,7 +243,7 @@ async function handle(request: Request): Promise<Response> {
       }
 
       case 'expenses':
-        if (!await requireUser(request, ['ADMIN', 'MANAGER'])) {
+        if (!await requireUser(request, ['ADMIN', 'MANAGER', 'CASHIER', 'INVENTORY_STAFF'])) {
           return reply({ error: 'Expense access requires an authorized role' }, 403)
         }
         await upsertChunks('expenses', [{
